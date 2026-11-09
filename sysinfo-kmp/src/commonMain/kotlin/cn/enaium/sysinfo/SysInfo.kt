@@ -235,7 +235,6 @@ internal expect object NativeInfo {
     fun physicalCoreCount(): Int?
     fun openFilesLimit(): Int?
     fun cgroupLimits(): CGroupLimits?
-    fun isSupportedSystem(): Boolean
     fun minimumCpuUpdateIntervalMs(): ULong
 }
 
@@ -430,7 +429,6 @@ class System constructor(newAll: Boolean = true) : AutoCloseable {
         fun physicalCoreCount(): Int? = NativeInfo.physicalCoreCount()
         fun openFilesLimit(): Int? = NativeInfo.openFilesLimit()
         fun cgroupLimits(): CGroupLimits? = NativeInfo.cgroupLimits()
-        fun isSupportedSystem(): Boolean = NativeInfo.isSupportedSystem()
         fun minimumCpuUpdateIntervalMs(): ULong = NativeInfo.minimumCpuUpdateIntervalMs()
     }
 }
@@ -585,9 +583,10 @@ private fun interfaceStateFromCode(code: Int): InterfaceOperationalState = when 
     1 -> InterfaceOperationalState.Up
     2 -> InterfaceOperationalState.Down
     3 -> InterfaceOperationalState.Testing
-    4 -> InterfaceOperationalState.Dormant
-    5 -> InterfaceOperationalState.NotPresent
-    6 -> InterfaceOperationalState.LowerLayerDown
+    4 -> InterfaceOperationalState.Unknown
+    5 -> InterfaceOperationalState.Dormant
+    6 -> InterfaceOperationalState.NotPresent
+    7 -> InterfaceOperationalState.LowerLayerDown
     0 -> InterfaceOperationalState.Other
     else -> InterfaceOperationalState.Unknown
 }

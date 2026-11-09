@@ -66,19 +66,20 @@ impl SystemHandle {
 /// is a `HashMap` whose iteration order is unspecified.
 pub struct NetworksHandle {
     networks: Networks,
-    names: Vec<String>,
+    /// Interface names in stable order (upstream keys them by OsString).
+    names: Vec<std::ffi::OsString>,
 }
 
 impl NetworksHandle {
     fn refresh_names(&mut self) {
-        self.names = self.networks.list().keys().cloned().collect::<Vec<_>>();
+        self.names = self.networks.keys().cloned().collect::<Vec<_>>();
         self.names.sort();
     }
 
     fn data(&self, index: usize) -> Option<&sysinfo::NetworkData> {
         self.names
             .get(index)
-            .and_then(|name| self.networks.list().get(name))
+            .and_then(|name| self.networks.get(name))
     }
 }
 
@@ -101,22 +102,22 @@ pub unsafe extern "C" fn syskmp_free_string(s: *mut c_char) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_name() -> *mut c_char {
-    guard(System::name).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| System::name().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_kernel_version() -> *mut c_char {
-    guard(System::kernel_version).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| System::kernel_version().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_os_version() -> *mut c_char {
-    guard(System::os_version).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| System::os_version().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_long_os_version() -> *mut c_char {
-    guard(System::long_os_version).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| System::long_os_version().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
@@ -126,7 +127,7 @@ pub extern "C" fn syskmp_system_distribution_id() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_host_name() -> *mut c_char {
-    guard(System::host_name).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| System::host_name().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
@@ -136,12 +137,12 @@ pub extern "C" fn syskmp_system_cpu_arch() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_uptime() -> u64 {
-    guard(System::uptime)
+    guard(|| System::uptime().unwrap_or(0))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_boot_time() -> u64 {
-    guard(System::boot_time)
+    guard(|| System::boot_time().unwrap_or(0))
 }
 
 /// Writes the 1/5/15-minute load averages into non-null out pointers.
@@ -153,7 +154,10 @@ pub unsafe extern "C" fn syskmp_load_average(
     fifteen: *mut f64,
 ) -> bool {
     guard(|| {
-        let avg = System::load_average();
+        let avg = match System::load_average() {
+            Ok(avg) => avg,
+            Err(_) => return false,
+        };
         if !one.is_null() {
             unsafe { *one = avg.one };
         }
@@ -172,6 +176,7 @@ pub unsafe extern "C" fn syskmp_load_average(
 pub extern "C" fn syskmp_physical_core_count() -> i64 {
     guard(|| {
         System::physical_core_count()
+            .ok()
             .map(|n| n as i64)
             .unwrap_or(-1)
     })
@@ -188,6 +193,9 @@ pub extern "C" fn syskmp_system_new(new_all: bool) -> *mut c_char {
             System::new_all()
         } else {
             System::new()
+        };
+        let Ok(system) = system else {
+            return ptr::null_mut();
         };
         Box::into_raw(Box::new(SystemHandle {
             system,
@@ -296,7 +304,7 @@ pub unsafe extern "C" fn syskmp_cpu_frequency(handle: *mut c_char, index: i64) -
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_cpu_usage(handle: *mut c_char, index: i64) -> f32 {
-    guard(|| cpu(handle, index).map_or(0.0, |c| c.cpu_usage()))
+    guard(|| cpu(handle, index).map_or(0.0, |c| c.usage()))
 }
 
 #[unsafe(no_mangle)]
@@ -519,7 +527,12 @@ pub unsafe extern "C" fn syskmp_process_group_id(handle: *mut c_char, pid: i64) 
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_disks_new() -> *mut c_char {
-    guard(|| Box::into_raw(Box::new(Disks::new_with_refreshed_list())) as *mut c_char)
+    guard(|| {
+        let Ok(disks) = Disks::new_with_refreshed_list() else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(disks)) as *mut c_char
+    })
 }
 
 /// # Safety
@@ -547,11 +560,11 @@ pub unsafe extern "C" fn syskmp_disks_refresh(handle: *mut c_char, remove_not_li
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_disk_count(handle: *mut c_char) -> i64 {
-    guard(|| disks(handle).map_or(0, |d| d.list().len() as i64))
+    guard(|| disks(handle).map_or(0, |d| d.len() as i64))
 }
 /// Looks up a disk by index.
 unsafe fn disk(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::Disk> {
-    disks(handle).and_then(|d| d.list().get(index.max(0) as usize))
+    disks(handle).and_then(|d| d.get(index.max(0) as usize))
 }
 
 #[unsafe(no_mangle)]
@@ -612,8 +625,11 @@ pub unsafe extern "C" fn syskmp_disk_kind(handle: *mut c_char, index: i64) -> i3
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_networks_new() -> *mut c_char {
     guard(|| {
+        let Ok(networks) = Networks::new_with_refreshed_list() else {
+            return ptr::null_mut();
+        };
         let mut handle = NetworksHandle {
-            networks: Networks::new_with_refreshed_list(),
+            networks,
             names: Vec::new(),
         };
         handle.refresh_names();
@@ -659,7 +675,7 @@ pub unsafe extern "C" fn syskmp_network_name(handle: *mut c_char, index: i64) ->
     guard(|| {
         networks(handle)
             .and_then(|n| n.names.get(index.max(0) as usize))
-            .map(|name| unsafe { dup(name) })
+            .map(|name| unsafe { dup(&name.to_string_lossy()) })
     })
     .unwrap_or(ptr::null_mut())
 }
@@ -733,7 +749,12 @@ pub unsafe extern "C" fn syskmp_network_ip_at(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_components_new() -> *mut c_char {
-    guard(|| Box::into_raw(Box::new(Components::new_with_refreshed_list())) as *mut c_char)
+    guard(|| {
+        let Ok(components) = Components::new_with_refreshed_list() else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(components)) as *mut c_char
+    })
 }
 
 /// # Safety
@@ -761,11 +782,11 @@ pub unsafe extern "C" fn syskmp_components_refresh(handle: *mut c_char, remove_n
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_component_count(handle: *mut c_char) -> i64 {
-    guard(|| components(handle).map_or(0, |c| c.list().len() as i64))
+    guard(|| components(handle).map_or(0, |c| c.len() as i64))
 }
 
-unsafe fn component<'a>(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::Component> {
-    components(handle).and_then(|c| c.list().get(index.max(0) as usize))
+unsafe fn component(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::Component> {
+    components(handle).and_then(|c| c.get(index.max(0) as usize))
 }
 
 #[unsafe(no_mangle)]
@@ -818,7 +839,12 @@ pub unsafe extern "C" fn syskmp_component_critical(handle: *mut c_char, index: i
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_users_new() -> *mut c_char {
-    guard(|| Box::into_raw(Box::new(Users::new_with_refreshed_list())) as *mut c_char)
+    guard(|| {
+        let Ok(users) = Users::new_with_refreshed_list() else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(users)) as *mut c_char
+    })
 }
 
 /// # Safety
@@ -846,11 +872,11 @@ pub unsafe extern "C" fn syskmp_users_refresh(handle: *mut c_char) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_user_count(handle: *mut c_char) -> i64 {
-    guard(|| users(handle).map_or(0, |u| u.list().len() as i64))
+    guard(|| users(handle).map_or(0, |u| u.len() as i64))
 }
 
-unsafe fn user<'a>(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::User> {
-    users(handle).and_then(|u| u.list().get(index.max(0) as usize))
+unsafe fn user(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::User> {
+    users(handle).and_then(|u| u.get(index.max(0) as usize))
 }
 
 #[unsafe(no_mangle)]
@@ -875,7 +901,12 @@ pub unsafe extern "C" fn syskmp_user_name(handle: *mut c_char, index: i64) -> *m
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_groups_new() -> *mut c_char {
-    guard(|| Box::into_raw(Box::new(Groups::new_with_refreshed_list())) as *mut c_char)
+    guard(|| {
+        let Ok(groups) = Groups::new_with_refreshed_list() else {
+            return ptr::null_mut();
+        };
+        Box::into_raw(Box::new(groups)) as *mut c_char
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -900,11 +931,11 @@ pub unsafe extern "C" fn syskmp_groups_refresh(handle: *mut c_char) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_group_count(handle: *mut c_char) -> i64 {
-    guard(|| groups(handle).map_or(0, |g| g.list().len() as i64))
+    guard(|| groups(handle).map_or(0, |g| g.len() as i64))
 }
 
-unsafe fn group<'a>(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::Group> {
-    groups(handle).and_then(|g| g.list().get(index.max(0) as usize))
+unsafe fn group(handle: *mut c_char, index: i64) -> Option<&'static sysinfo::Group> {
+    groups(handle).and_then(|g| g.get(index.max(0) as usize))
 }
 
 #[unsafe(no_mangle)]
@@ -933,7 +964,7 @@ pub unsafe extern "C" fn syskmp_user_group_at(
     guard(|| {
         user(handle, user_index)
             .and_then(|u| u.groups().into_iter().nth(group_index.max(0) as usize))
-            .map(|g| unsafe { dup(&format!("{}:{}", &g.id().to_string(), g.name())) })
+            .map(|g| unsafe { dup(&format!("{}:{}", **g.id(), g.name())) })
     })
     .unwrap_or(ptr::null_mut())
 }
@@ -944,31 +975,31 @@ pub unsafe extern "C" fn syskmp_user_group_at(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_motherboard_name() -> *mut c_char {
-    guard(|| Motherboard::new().and_then(|m| m.name()))
+    guard(|| Motherboard::new().ok().and_then(|m| m.name()))
         .map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_motherboard_vendor_name() -> *mut c_char {
-    guard(|| Motherboard::new().and_then(|m| m.vendor_name()))
+    guard(|| Motherboard::new().ok().and_then(|m| m.vendor_name()))
         .map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_motherboard_version() -> *mut c_char {
-    guard(|| Motherboard::new().and_then(|m| m.version()))
+    guard(|| Motherboard::new().ok().and_then(|m| m.version()))
         .map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_motherboard_serial_number() -> *mut c_char {
-    guard(|| Motherboard::new().and_then(|m| m.serial_number()))
+    guard(|| Motherboard::new().ok().and_then(|m| m.serial_number()))
         .map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_motherboard_asset_tag() -> *mut c_char {
-    guard(|| Motherboard::new().and_then(|m| m.asset_tag()))
+    guard(|| Motherboard::new().ok().and_then(|m| m.asset_tag()))
         .map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
@@ -978,37 +1009,37 @@ pub extern "C" fn syskmp_motherboard_asset_tag() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_name() -> *mut c_char {
-    guard(|| Product::name()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::name().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_family() -> *mut c_char {
-    guard(|| Product::family()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::family().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_serial_number() -> *mut c_char {
-    guard(|| Product::serial_number()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::serial_number().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_stock_keeping_unit() -> *mut c_char {
-    guard(|| Product::stock_keeping_unit()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::stock_keeping_unit().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_uuid() -> *mut c_char {
-    guard(|| Product::uuid()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::uuid().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_version() -> *mut c_char {
-    guard(|| Product::version()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::version().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_product_vendor_name() -> *mut c_char {
-    guard(|| Product::vendor_name()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
+    guard(|| Product::vendor_name().ok()).map_or(ptr::null_mut(), |s| unsafe { dup(&s) })
 }
 
 // ===========================================================================
@@ -1017,7 +1048,7 @@ pub extern "C" fn syskmp_product_vendor_name() -> *mut c_char {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_kernel_long_version() -> *mut c_char {
-    guard(|| unsafe { dup(&System::kernel_long_version()) })
+    guard(|| unsafe { dup(&System::kernel_long_version().unwrap_or_default()) })
 }
 
 #[unsafe(no_mangle)]
@@ -1037,7 +1068,12 @@ pub extern "C" fn syskmp_system_distribution_id_like_at(index: i64) -> *mut c_ch
 
 #[unsafe(no_mangle)]
 pub extern "C" fn syskmp_system_open_files_limit() -> i64 {
-    guard(|| System::open_files_limit().map(|n| n as i64).unwrap_or(-1))
+    guard(|| {
+        System::open_files_limit()
+            .ok()
+            .map(|n| n as i64)
+            .unwrap_or(-1)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -1048,7 +1084,7 @@ pub unsafe extern "C" fn syskmp_system_cgroup_limits(
     rss: *mut u64,
 ) -> bool {
     guard(|| {
-        if let Some(limits) = System::new().cgroup_limits() {
+        if let Some(limits) = System::new().ok().and_then(|s| s.cgroup_limits()) {
             if !total_memory.is_null() {
                 unsafe { *total_memory = limits.total_memory };
             }
@@ -1066,11 +1102,6 @@ pub unsafe extern "C" fn syskmp_system_cgroup_limits(
             false
         }
     })
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn syskmp_is_supported_system() -> bool {
-    sysinfo::IS_SUPPORTED_SYSTEM
 }
 
 #[unsafe(no_mangle)]
@@ -1226,22 +1257,23 @@ pub unsafe extern "C" fn syskmp_process_cgroup_limits(
     rss: *mut u64,
 ) -> bool {
     guard(|| {
-        if let Some(p) = system(handle).and_then(|h| h.process(pid)) {
-            if let Some(limits) = p.cgroup_limits() {
-                if !total_memory.is_null() {
-                    unsafe { *total_memory = limits.total_memory };
-                }
-                if !free_memory.is_null() {
-                    unsafe { *free_memory = limits.free_memory };
-                }
-                if !free_swap.is_null() {
-                    unsafe { *free_swap = limits.free_swap };
-                }
-                if !rss.is_null() {
-                    unsafe { *rss = limits.rss };
-                }
-                return true;
+        if let Some(limits) = system(handle)
+            .and_then(|h| h.process(pid))
+            .and_then(|p| p.cgroup_limits())
+        {
+            if !total_memory.is_null() {
+                unsafe { *total_memory = limits.total_memory };
             }
+            if !free_memory.is_null() {
+                unsafe { *free_memory = limits.free_memory };
+            }
+            if !free_swap.is_null() {
+                unsafe { *free_swap = limits.free_swap };
+            }
+            if !rss.is_null() {
+                unsafe { *rss = limits.rss };
+            }
+            return true;
         }
         false
     })
@@ -1388,24 +1420,18 @@ pub unsafe extern "C" fn syskmp_disk_usage(
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_network_operational_state(handle: *mut c_char, index: i64) -> i32 {
+    use sysinfo::InterfaceOperationalState as S;
     guard(|| {
-        net_data(handle, index).map_or(-1, |d| {
-            let raw = format!("{:?}", d.operational_state());
-            if raw.contains("Up") {
-                1
-            } else if raw.contains("Down") && !raw.contains("LowerLayer") {
-                2
-            } else if raw.contains("Testing") {
-                3
-            } else if raw.contains("Dormant") {
-                4
-            } else if raw.contains("NotPresent") {
-                5
-            } else if raw.contains("LowerLayerDown") {
-                6
-            } else {
-                0
-            }
+        net_data(handle, index).map_or(-1, |d| match d.operational_state() {
+            S::Up => 1,
+            S::Down => 2,
+            S::Testing => 3,
+            S::Unknown => 4,
+            S::Dormant => 5,
+            S::NotPresent => 6,
+            S::LowerLayerDown => 7,
+            // `S::Other` is #[doc(hidden)] upstream and cannot be named here.
+            _ => 0,
         })
     })
 }

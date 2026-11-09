@@ -1240,14 +1240,6 @@ pub extern "system" fn Java_cn_enaium_sysinfo_Native_systemCgroupLimits(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_cn_enaium_sysinfo_Native_isSupportedSystem(
-    _env: JNIEnv,
-    _class: JClass,
-) -> jboolean {
-    unsafe { crate::syskmp_is_supported_system() as u8 as jboolean }
-}
-
-#[unsafe(no_mangle)]
 pub extern "system" fn Java_cn_enaium_sysinfo_Native_minimumCpuUpdateIntervalMs(
     _env: JNIEnv,
     _class: JClass,

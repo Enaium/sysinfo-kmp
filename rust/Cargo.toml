@@ -1,6 +1,6 @@
 [package]
 name = "syskmp"
-version = "0.39.6"
+version = "0.40.1"
 edition = "2024"
 description = "FFI shim over the sysinfo crate for the sysinfo-kmp Kotlin Multiplatform bindings"
 
@@ -11,7 +11,7 @@ name = "syskmp"
 crate-type = ["staticlib", "cdylib"]
 
 [dependencies]
-sysinfo = { version = "0.39", default-features = false, features = [
+sysinfo = { version = "0.40.1", default-features = false, features = [
     "component",
     "disk",
     "system",

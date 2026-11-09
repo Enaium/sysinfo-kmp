@@ -159,7 +159,6 @@ internal object Native {
     @JvmStatic external fun systemDistributionIdLikeAt(index: Long): String?
     @JvmStatic external fun systemOpenFilesLimit(): Long
     @JvmStatic external fun systemCgroupLimits(): LongArray?
-    @JvmStatic external fun isSupportedSystem(): Boolean
     @JvmStatic external fun minimumCpuUpdateIntervalMs(): Long
 
     // ---- process extra ----

@@ -113,7 +113,6 @@ private fun takeSnapshot(): Snapshot {
             add("cpuArch" to SysInfoSystem.cpuArch())
             add("uptime" to "${SysInfoSystem.uptime()}s")
             add("physicalCores" to "${SysInfoSystem.physicalCoreCount()}")
-            add("supported" to "${SysInfoSystem.isSupportedSystem()}")
         }
 
         val mb = cn.enaium.sysinfo.Motherboard.info()

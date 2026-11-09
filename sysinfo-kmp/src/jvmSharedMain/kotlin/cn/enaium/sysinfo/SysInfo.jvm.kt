@@ -75,7 +75,6 @@ actual object NativeInfo {
     actual fun cgroupLimits(): CGroupLimits? = Native.systemCgroupLimits()?.let { arr ->
         CGroupLimits(arr[0].toULong(), arr[1].toULong(), arr[2].toULong(), arr[3].toULong())
     }
-    actual fun isSupportedSystem(): Boolean = Native.isSupportedSystem()
     actual fun minimumCpuUpdateIntervalMs(): ULong = Native.minimumCpuUpdateIntervalMs().toULong()
 }
 

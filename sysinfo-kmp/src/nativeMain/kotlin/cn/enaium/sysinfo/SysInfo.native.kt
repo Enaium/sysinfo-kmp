@@ -145,7 +145,6 @@ actual object NativeInfo {
         }
         return if (ok == 0) null else CGroupLimits(total[0], free[0], swap[0], rss[0])
     }
-    actual fun isSupportedSystem(): Boolean = syskmp_is_supported_system() != 0
     actual fun minimumCpuUpdateIntervalMs(): ULong = syskmp_minimum_cpu_update_interval_ms()
 }
 

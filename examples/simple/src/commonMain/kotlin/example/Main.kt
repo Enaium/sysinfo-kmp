@@ -63,7 +63,6 @@ fun main() {
     val physicalCores = SysInfoSystem.physicalCoreCount()
     val openFilesLimit = SysInfoSystem.openFilesLimit()
     val cgroupLimits = SysInfoSystem.cgroupLimits()
-    val supported = SysInfoSystem.isSupportedSystem()
     val minCpuUpdateMs = SysInfoSystem.minimumCpuUpdateIntervalMs()
 
     println("  name()                 = $name")
@@ -85,7 +84,6 @@ fun main() {
     cgroupLimits?.let { cl ->
         println("  cgroupLimits()         = total=${cl.totalMemory} freeMem=${cl.freeMemory} freeSwap=${cl.freeSwap} rss=${cl.rss}")
     } ?: println("  cgroupLimits()         = null (not running in a cgroup)")
-    println("  isSupportedSystem()    = $supported")
     println("  minCpuUpdateIntervalMs = $minCpuUpdateMs")
 
     // =====================================================================

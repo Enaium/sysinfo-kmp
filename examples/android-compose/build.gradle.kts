@@ -30,7 +30,7 @@ android {
 dependencies {
     // Android (ART) AAR of sysinfo-kmp; publish it first:
     //   ./gradlew :sysinfo-kmp:publishAndroidPublicationToMavenLocal
-    implementation("cn.enaium:sysinfo-kmp-android:1.0.1")
+    implementation("cn.enaium:sysinfo-kmp-android:0.40.1.1")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.13.0")

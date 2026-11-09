@@ -188,7 +188,6 @@ int64_t syskmp_system_distribution_id_like_count(void);
 char* syskmp_system_distribution_id_like_at(int64_t index);
 int64_t syskmp_system_open_files_limit(void);
 int32_t syskmp_system_cgroup_limits(uint64_t* total_memory, uint64_t* free_memory, uint64_t* free_swap, uint64_t* rss);
-int32_t syskmp_is_supported_system(void);
 uint64_t syskmp_minimum_cpu_update_interval_ms(void);
 
 /* ---- process extra ---------------------------------------------------------- */
