@@ -5,5 +5,5 @@ plugins {
 
 allprojects {
     group = "cn.enaium"
-    version = "0.40.1.1"
+    version = "1.0.2-fixed.0.40.5"
 }

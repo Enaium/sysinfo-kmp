@@ -17,7 +17,7 @@ Kotlin Multiplatform bindings for the Rust [sysinfo](https://github.com/Guillaum
 
 ## API coverage
 
-Everything the upstream 0.40.1 crate exposes except `Process::kill_and_wait` / `kill_with_and_wait` / `wait` (they return Rust `Result`/`ExitStatus` types that do not map to a C ABI):
+Everything the upstream 0.40.5 crate exposes except `Process::kill_and_wait` / `kill_with_and_wait` / `wait` (they return Rust `Result`/`ExitStatus` types that do not map to a C ABI):
 
 - **System** — memory/swap totals, global + per-CPU usage/frequency/vendor/brand, process table with full details (cmd, environ, exe/cwd/root, status, effective user/group, session, accumulated CPU time, disk I/O, open files, tasks/threads, cgroup limits), host/kernel/os versions, distribution ids, load average, boot time/uptime, physical cores, open-files limit
 - **Disks** — mount points, filesystems, capacity, kind, read-only/removable, per-disk I/O usage
@@ -36,7 +36,7 @@ All values are returned as Kotlin snapshots (data classes); no native pointers e
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("cn.enaium:sysinfo-kmp:0.40.1.1")
+            implementation("cn.enaium:sysinfo-kmp:1.0.2-fixed.0.40.5")
         }
     }
 }
