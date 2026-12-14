@@ -3,13 +3,14 @@
 Kotlin Multiplatform bindings for the Rust [sysinfo](https://github.com/GuillaumeGomez/sysinfo) crate (0.40.x), with a snapshot-style common API backed by two implementations:
 
 - **JVM**: the Rust shim crate `rust/` is compiled by cargo into a JNI shared library (`libsyskmp`) that is shipped as per-OS/arch `sysinfo-kmp-jni-jvm-*` artifacts. `NativeLoader` extracts the matching binary at runtime, so consumers need nothing beyond the normal dependencies.
+- **Android (ART)**: `sysinfo-kmp-android` ships an AAR whose `jni/<abi>/libsyskmp.so` entries are linked with the NDK toolchain at packaging time; `NativeLoader` switches to `System.loadLibrary` there.
 - **Native (Kotlin/Native)**: the same shim is compiled by cargo into a static library that is **embedded into the published klib**, so consumers get a fully self-contained binary (no dynamic syskmp dependency). This includes the Android native targets (`androidNative*`), which are pure-Rust archives and therefore cross-compile on any host without the NDK.
 
 ## Supported platforms
 
 | Platform | Targets                                             | Implementation                              |
 |----------|-----------------------------------------------------|---------------------------------------------|
-| JVM      | `jvm` (Linux/macOS/Windows x64 & arm64)             | JNI shared library built by cargo           |
+| JVM      | `jvm` (Linux/macOS x64+arm64, Windows x64)          | JNI shared library built by cargo           |
 | macOS    | `macosArm64`, `macosX64`                            | cinterop + embedded static libsyskmp        |
 | Linux    | `linuxX64`, `linuxArm64`                            | cinterop + embedded static libsyskmp        |
 | Windows  | `mingwX64`                                          | cinterop + embedded static libsyskmp        |
@@ -17,16 +18,18 @@ Kotlin Multiplatform bindings for the Rust [sysinfo](https://github.com/Guillaum
 
 ## API coverage
 
-Everything the upstream 0.40.5 crate exposes except `Process::kill_and_wait` / `kill_with_and_wait` / `wait` (they return Rust `Result`/`ExitStatus` types that do not map to a C ABI):
+Everything the upstream 0.40.5 crate exposes except the items listed below (`kill_and_wait` / `kill_with_and_wait` return Rust `ExitStatus`; the `RefreshKind`/`*RefreshKind` builders and `ProcessesToUpdate` only shape refresh calls; `Gpus` needs the `gpu` cargo feature):
 
-- **System** — memory/swap totals, global + per-CPU usage/frequency/vendor/brand, process table with full details (cmd, environ, exe/cwd/root, status, effective user/group, session, accumulated CPU time, disk I/O, open files, tasks/threads, cgroup limits), host/kernel/os versions, distribution ids, load average, boot time/uptime, physical cores, open-files limit
-- **Disks** — mount points, filesystems, capacity, kind, read-only/removable, per-disk I/O usage
-- **Networks** — per-interface byte/packet/error counters (delta + total), MAC, MTU, IP networks, operational state
+- **System** — memory/swap totals, global + per-CPU usage/frequency/vendor/brand, process table with full details (cmd, environ, exe/cwd/root, status, effective user/group, session, accumulated CPU time, disk I/O, open files, tasks/threads, cgroup limits) plus `processesByName` / `processesByExactName` helpers, host/kernel/os versions, distribution ids, load average, boot time/uptime, physical cores, open-files limit
+- **Disks** — mount points, filesystems, capacity, kind, stable id, read-only/removable, per-disk I/O usage
+- **Networks** — per-interface byte/packet/error counters (delta + total), MAC, MTU, negotiated link speeds, IP networks, operational state
 - **Components** — temperature sensors with max/critical thresholds
 - **Users / Groups** — accounts with group membership; standalone group list
 - **Motherboard / Product** — vendor/model/serial/UUID/SKU information
 
 All values are returned as Kotlin snapshots (data classes); no native pointers escape the bindings.
+
+The `gpu` cargo feature of `sysinfo` stays disabled (it would pull DXGI/IOKit link requirements into every target), so `Gpus` and the per-process `gpu_usage`/`gpu_memory` accessors are not bound.
 
 ## Usage
 
@@ -41,6 +44,10 @@ kotlin {
     }
 }
 ```
+
+The version encodes the bound crate: the suffix after `fixed.` is the upstream
+sysinfo release (`1.0.2-fixed.0.40.5` binds sysinfo 0.40.5), so upstream
+upgrades are visible directly in the coordinate.
 
 ```kotlin
 import cn.enaium.sysinfo.*
@@ -140,7 +147,7 @@ Targets whose rust triple is not installed still compile their bindings (the kli
 
 ## GitHub Actions
 
-- `.github/workflows/test.yml` — push/PR/manual: each runner first publishes everything it can build to Maven Local (signed, mirroring the release path), then runs JVM/native tests and the example. macOS covers metadata/JVM/Apple klibs/darwin JNI; Linux covers linux/mingw klibs/linux JNI (aarch64 linked with `gcc-aarch64-linux-gnu`); Windows builds the `windows-x86_64` JNI artifact; Android builds the four `androidNative` klibs.
+- `.github/workflows/test.yml` — manual dispatch: each runner first publishes everything it can build to Maven Local (signed, mirroring the release path), then runs JVM/native tests and the example. macOS covers metadata/JVM/Apple klibs/darwin JNI; Linux covers linux/mingw klibs/linux JNI (aarch64 linked with `gcc-aarch64-linux-gnu`); Windows builds the `windows-x86_64` JNI artifact; Android builds the four `androidNative` klibs.
 - `.github/workflows/publish.yml` — manual dispatch that publishes every publication from the runner that builds it (same split as above) to Maven Central.
 
 Required secrets: `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` (base64 GPG keyring), `SIGNING_KEY_ID`, `SIGNING_PASSWORD`.

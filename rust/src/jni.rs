@@ -622,6 +622,16 @@ pub extern "system" fn Java_cn_enaium_sysinfo_Native_diskIsRemovable(
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_enaium_sysinfo_Native_diskId(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    index: jlong,
+) -> jlong {
+    unsafe { crate::syskmp_disk_id(handle as *mut _, index) }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_cn_enaium_sysinfo_Native_diskIsReadOnly(
     _env: JNIEnv,
     _class: JClass,
@@ -761,6 +771,26 @@ network_long_export!(
     Java_cn_enaium_sysinfo_Native_networkMtu,
     crate::syskmp_network_mtu
 );
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_enaium_sysinfo_Native_networkTransmitLinkSpeed(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    index: jlong,
+) -> jlong {
+    unsafe { crate::syskmp_network_transmit_link_speed(handle as *mut _, index) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cn_enaium_sysinfo_Native_networkReceiveLinkSpeed(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    index: jlong,
+) -> jlong {
+    unsafe { crate::syskmp_network_receive_link_speed(handle as *mut _, index) }
+}
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_cn_enaium_sysinfo_Native_networkMacAddress(

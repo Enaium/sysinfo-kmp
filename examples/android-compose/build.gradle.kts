@@ -27,10 +27,15 @@ android {
     buildFeatures { compose = true }
 }
 
+// Override with -PsysinfoVersion=x.y.z (CI passes the version from the root
+// build so the example never pins a stale release).
+val sysinfoVersion = providers.gradleProperty("sysinfoVersion")
+    .getOrElse("1.0.2-fixed.0.40.5")
+
 dependencies {
     // Android (ART) AAR of sysinfo-kmp; publish it first:
     //   ./gradlew :sysinfo-kmp:publishAndroidPublicationToMavenLocal
-    implementation("cn.enaium:sysinfo-kmp-android:1.0.2-fixed.0.40.5")
+    implementation("cn.enaium:sysinfo-kmp-android:$sysinfoVersion")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.13.0")

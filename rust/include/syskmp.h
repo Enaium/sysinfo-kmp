@@ -102,6 +102,8 @@ uint64_t syskmp_disk_total_space(syskmp_disks_t disks, int64_t index);
 uint64_t syskmp_disk_available_space(syskmp_disks_t disks, int64_t index);
 int32_t syskmp_disk_is_removable(syskmp_disks_t disks, int64_t index);
 int32_t syskmp_disk_is_read_only(syskmp_disks_t disks, int64_t index);
+/* Stable disk identifier, or -1 when unavailable. */
+int64_t syskmp_disk_id(syskmp_disks_t disks, int64_t index);
 /* Kind codes: 0 = HDD, 1 = SSD, 2 = unknown. */
 int32_t syskmp_disk_kind(syskmp_disks_t disks, int64_t index);
 
@@ -125,6 +127,9 @@ uint64_t syskmp_network_total_errors_on_received(syskmp_networks_t networks, int
 uint64_t syskmp_network_errors_on_transmitted(syskmp_networks_t networks, int64_t index);
 uint64_t syskmp_network_total_errors_on_transmitted(syskmp_networks_t networks, int64_t index);
 uint64_t syskmp_network_mtu(syskmp_networks_t networks, int64_t index);
+/* Negotiated link speeds in bits per second, or -1 when unavailable. */
+int64_t syskmp_network_transmit_link_speed(syskmp_networks_t networks, int64_t index);
+int64_t syskmp_network_receive_link_speed(syskmp_networks_t networks, int64_t index);
 char* syskmp_network_mac_address(syskmp_networks_t networks, int64_t index);
 int64_t syskmp_network_ip_count(syskmp_networks_t networks, int64_t index);
 char* syskmp_network_ip_at(syskmp_networks_t networks, int64_t index, int64_t ip_index);

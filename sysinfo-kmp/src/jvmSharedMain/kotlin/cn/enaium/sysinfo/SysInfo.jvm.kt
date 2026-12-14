@@ -90,6 +90,7 @@ actual class NativeDisks actual constructor() : AutoCloseable {
     actual fun isRemovable(i: Int): Boolean = Native.diskIsRemovable(handle, i.toLong())
     actual fun isReadOnly(i: Int): Boolean = Native.diskIsReadOnly(handle, i.toLong())
     actual fun kind(i: Int): Int = Native.diskKind(handle, i.toLong())
+    actual fun id(i: Int): Long = Native.diskId(handle, i.toLong())
     actual fun usage(i: Int): DiskUsage? = Native.diskUsage(handle, i.toLong())?.let { arr ->
         DiskUsage(arr[0].toULong(), arr[1].toULong(), arr[2].toULong(), arr[3].toULong())
     }
@@ -114,6 +115,8 @@ actual class NativeNetworks actual constructor() : AutoCloseable {
     actual fun errorsOnTransmitted(i: Int): ULong = Native.networkErrorsOnTransmitted(handle, i.toLong()).toULong()
     actual fun totalErrorsOnTransmitted(i: Int): ULong = Native.networkTotalErrorsOnTransmitted(handle, i.toLong()).toULong()
     actual fun mtu(i: Int): ULong = Native.networkMtu(handle, i.toLong()).toULong()
+    actual fun transmitLinkSpeed(i: Int): Long = Native.networkTransmitLinkSpeed(handle, i.toLong())
+    actual fun receiveLinkSpeed(i: Int): Long = Native.networkReceiveLinkSpeed(handle, i.toLong())
     actual fun macAddress(i: Int): String? = Native.networkMacAddress(handle, i.toLong())
     actual fun ipCount(i: Int): Int = Native.networkIpCount(handle, i.toLong()).toInt()
     actual fun ipAt(i: Int, j: Int): String? = Native.networkIpAt(handle, i.toLong(), j.toLong())

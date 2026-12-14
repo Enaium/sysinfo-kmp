@@ -83,6 +83,7 @@ internal object Native {
     @JvmStatic external fun diskIsRemovable(handle: Long, index: Long): Boolean
     @JvmStatic external fun diskIsReadOnly(handle: Long, index: Long): Boolean
     @JvmStatic external fun diskKind(handle: Long, index: Long): Int
+    @JvmStatic external fun diskId(handle: Long, index: Long): Long
 
     // ---- networks ----
     @JvmStatic external fun networksNew(): Long
@@ -103,6 +104,8 @@ internal object Native {
     @JvmStatic external fun networkErrorsOnTransmitted(handle: Long, index: Long): Long
     @JvmStatic external fun networkTotalErrorsOnTransmitted(handle: Long, index: Long): Long
     @JvmStatic external fun networkMtu(handle: Long, index: Long): Long
+    @JvmStatic external fun networkTransmitLinkSpeed(handle: Long, index: Long): Long
+    @JvmStatic external fun networkReceiveLinkSpeed(handle: Long, index: Long): Long
     @JvmStatic external fun networkMacAddress(handle: Long, index: Long): String?
     @JvmStatic external fun networkIpCount(handle: Long, index: Long): Long
     @JvmStatic external fun networkIpAt(handle: Long, index: Long, ipIndex: Long): String?

@@ -99,6 +99,8 @@ data class Disk(
     val removable: Boolean,
     val readOnly: Boolean,
     val kind: DiskKind,
+    /** Stable platform disk id, or null when unavailable. */
+    val id: Long?,
     val usage: DiskUsage,
 )
 
@@ -106,6 +108,10 @@ data class NetworkInterface(
     val name: String,
     val macAddress: String,
     val mtuBytes: ULong,
+    /** Negotiated transmit link speed in bits/s, or null when unknown. */
+    val transmitLinkSpeedBps: ULong?,
+    /** Negotiated receive link speed in bits/s, or null when unknown. */
+    val receiveLinkSpeedBps: ULong?,
     val receivedBytes: ULong,
     val totalReceivedBytes: ULong,
     val transmittedBytes: ULong,
@@ -250,6 +256,8 @@ internal expect class NativeDisks constructor() : AutoCloseable {
     fun isRemovable(i: Int): Boolean
     fun isReadOnly(i: Int): Boolean
     fun kind(i: Int): Int
+    /** -1 when the platform reports no id. */
+    fun id(i: Int): Long
     fun usage(i: Int): DiskUsage?
 }
 
@@ -271,6 +279,10 @@ internal expect class NativeNetworks constructor() : AutoCloseable {
     fun errorsOnTransmitted(i: Int): ULong
     fun totalErrorsOnTransmitted(i: Int): ULong
     fun mtu(i: Int): ULong
+    /** -1 when unknown. */
+    fun transmitLinkSpeed(i: Int): Long
+    /** -1 when unknown. */
+    fun receiveLinkSpeed(i: Int): Long
     fun macAddress(i: Int): String?
     fun ipCount(i: Int): Int
     fun ipAt(i: Int, j: Int): String?
@@ -366,12 +378,16 @@ class System constructor(newAll: Boolean = true) : AutoCloseable {
         }
     }
 
+    /** Processes whose name contains [name] (case-sensitive, like upstream). */
+    fun processesByName(name: String): List<Process> = processes().filter { it.name.contains(name) }
+
+    /** Processes whose name equals [name] exactly. */
+    fun processesByExactName(name: String): List<Process> = processes().filter { it.name == name }
+
     fun process(pid: Long): Process? {
         if (pid < 0) return null
-        // Use name as existence check: if the process doesn't exist, the native layer
-        // returns null for name and 0 for most fields; we treat that as missing.
-        // A more precise check is exists(), but we still want to return a snapshot
-        // even for non-existent PIDs (the caller can check exists).
+        // `name` doubles as the existence probe: the native layer returns null
+        // for a PID that is not in the refreshed process table.
         val name = native.processName(pid) ?: return null
         val parent = native.processParent(pid).let { if (it < 0) null else it }
         val status = processStatusFromCode(native.processStatusCode(pid))
@@ -449,6 +465,7 @@ class Disks : AutoCloseable {
                 removable = native.isRemovable(i),
                 readOnly = native.isReadOnly(i),
                 kind = diskKindFromCode(native.kind(i)),
+                id = native.id(i).takeUnless { it < 0 },
                 usage = native.usage(i) ?: DiskUsage(0u, 0u, 0u, 0u),
             )
         }
@@ -467,6 +484,8 @@ class Networks : AutoCloseable {
                 name = native.name(i).orEmpty(),
                 macAddress = native.macAddress(i).orEmpty(),
                 mtuBytes = native.mtu(i),
+                transmitLinkSpeedBps = native.transmitLinkSpeed(i).takeUnless { it < 0 }?.toULong(),
+                receiveLinkSpeedBps = native.receiveLinkSpeed(i).takeUnless { it < 0 }?.toULong(),
                 receivedBytes = native.received(i),
                 totalReceivedBytes = native.totalReceived(i),
                 transmittedBytes = native.transmitted(i),

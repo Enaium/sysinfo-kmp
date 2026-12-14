@@ -229,4 +229,7 @@ jobs:
           --continue
 
       - name: Build the Compose example APK
-        run: ./gradlew --no-daemon -p examples/android-compose assembleDebug
+        run: |
+          # Reuse the module version for the example's AAR dependency.
+          VERSION=$(grep -m1 'version = "' build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          ./gradlew --no-daemon -p examples/android-compose -PsysinfoVersion="$VERSION" assembleDebug

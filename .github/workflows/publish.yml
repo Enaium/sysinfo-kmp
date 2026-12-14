@@ -3,6 +3,11 @@ name: Publish
 "on":
   workflow_dispatch:
 
+# Maven Central coordinates are immutable: never run two releases at once.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 # Publishes every artifact from the runner that can build it. Maven Central
 # coordinates are immutable, so each publication is produced by exactly one
 # runner:

@@ -600,6 +600,16 @@ pub unsafe extern "C" fn syskmp_disk_is_removable(handle: *mut c_char, index: i6
     guard(|| disk(handle, index).is_some_and(|d| d.is_removable()))
 }
 
+/// Stable disk identifier, or -1 when the platform reports none.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn syskmp_disk_id(handle: *mut c_char, index: i64) -> i64 {
+    guard(|| {
+        disk(handle, index)
+            .and_then(|d| d.id())
+            .map_or(-1, |id| id as i64)
+    })
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_disk_is_read_only(handle: *mut c_char, index: i64) -> bool {
     guard(|| disk(handle, index).is_some_and(|d| d.is_read_only()))
@@ -714,6 +724,28 @@ network_u64_getter!(
     total_errors_on_transmitted
 );
 network_u64_getter!(syskmp_network_mtu, mtu);
+
+/// Negotiated transmit/receive link speed in bits per second, or -1.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn syskmp_network_transmit_link_speed(
+    handle: *mut c_char,
+    index: i64,
+) -> i64 {
+    guard(|| {
+        net_data(handle, index)
+            .and_then(|d| d.transmit_link_speed())
+            .map_or(-1, |v| v as i64)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn syskmp_network_receive_link_speed(handle: *mut c_char, index: i64) -> i64 {
+    guard(|| {
+        net_data(handle, index)
+            .and_then(|d| d.receive_link_speed())
+            .map_or(-1, |v| v as i64)
+    })
+}
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn syskmp_network_mac_address(

@@ -1,6 +1,5 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.provider.ListProperty
 import org.gradle.internal.os.OperatingSystem
 import java.io.File
@@ -8,18 +7,14 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.TaskAction
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    id("com.android.kotlin.multiplatform.library") version "9.3.1"
+    id("com.android.kotlin.multiplatform.library") version libs.versions.agp.get()
     id("com.vanniktech.maven.publish") version "0.37.0"
 }
-
-
 
 val rustDir = rootProject.file("rust")
 // Resolve cargo without spawning a shell (Windows has no bash): prefer the
@@ -63,8 +58,6 @@ val installedRustTargets: Set<String> by lazy {
 }
 
 fun canBuildNativeTarget(triple: String): Boolean = triple in installedRustTargets
-
-val hostOs = OperatingSystem.current()
 
 kotlin {
     // ==================== Android (JVM/ART) ====================
@@ -191,8 +184,9 @@ nativeTriples.forEach { (targetName, triple) ->
 
 // ==================== Android (JVM/ART): per-ABI JNI cdylibs via NDK ========
 //
-// The .so files are written straight into src/androidMain/jniLibs/<abi>/ so
-// AGP packages them into the AAR without extra variant wiring.
+// cargo builds each ABI's libsyskmp.so under build/androidJniSrc/<abi>/, and
+// injectAndroidJni adds them to the AAR as jni/<abi>/ entries right after AGP
+// bundles it (nothing is written into the source tree).
 
 val androidSdkDir: File? = sequenceOf(
     System.getenv("ANDROID_HOME"),
@@ -285,8 +279,10 @@ abstract class InjectAndroidJni : DefaultTask() {
     fun run() {
         val candidates = aarDir.get().asFile.listFiles { f -> f.name.endsWith(".aar") }
             ?: throw IllegalStateException("No AAR found under \${aarDir.get().asFile}")
-        val aar = candidates.singleOrNull()
-            ?: throw IllegalStateException("Expected exactly one AAR, found: \$candidates")
+        // A version bump can leave the previous AAR behind; the newest one is
+        // the bundle this build just produced.
+        val aar = candidates.maxByOrNull { it.lastModified() }
+            ?: throw IllegalStateException("No AAR found under \${aarDir.get().asFile}")
 
         val tmp = File(aar.parentFile, aar.nameWithoutExtension + "-jni.tmp")
         tmp.deleteRecursively(); tmp.mkdirs()
@@ -341,7 +337,8 @@ mavenPublishing {
         description.set(
             "Kotlin Multiplatform bindings for the Rust sysinfo crate. " +
                 "JVM loads a self-contained JNI shared library built from the Rust source; " +
-                "native targets embed the statically compiled syskmp library into the published klib.",
+                "the Android AAR ships the same library per ABI; native targets embed the " +
+                "statically compiled syskmp library into the published klib.",
         )
         url.set("https://github.com/Enaium/sysinfo-kmp")
         inceptionYear.set("2026")

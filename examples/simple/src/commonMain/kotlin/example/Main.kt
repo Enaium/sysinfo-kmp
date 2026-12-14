@@ -152,6 +152,8 @@ fun main() {
         if (first != null) {
             val lookedUp = sys.process(first.pid)
             println("  process(${first.pid}) round trip -> pid=${lookedUp?.pid} (matches=${lookedUp?.pid == first.pid})")
+            println("  processesByName(\"${first.name}\").size = ${sys.processesByName(first.name).size}")
+            println("  processesByExactName(\"${first.name}\").size = ${sys.processesByExactName(first.name).size}")
         }
 
         // Show the most interesting processes fully.
@@ -274,7 +276,7 @@ private fun printDisk(d: Disk) {
     val u: DiskUsage = d.usage
     println(
         "  ${d.name} | mount=${d.mountPoint} fs=${d.fileSystem} total=${d.totalSpaceBytes}B " +
-            "avail=${d.availableSpaceBytes}B kind=${d.kind} removable=${d.removable} readOnly=${d.readOnly}",
+            "avail=${d.availableSpaceBytes}B kind=${d.kind} id=${d.id} removable=${d.removable} readOnly=${d.readOnly}",
     )
     println(
         "    usage: read=${u.readBytes}/${u.totalReadBytes}B written=${u.writtenBytes}/${u.totalWrittenBytes}B",
@@ -283,7 +285,8 @@ private fun printDisk(d: Disk) {
 
 private fun printNetwork(index: Int, n: NetworkInterface) {
     println(
-        "  #$index ${n.name} | mac=${n.macAddress} mtu=${n.mtuBytes}B state=${n.operationalState}",
+        "  #$index ${n.name} | mac=${n.macAddress} mtu=${n.mtuBytes}B state=${n.operationalState} " +
+            "txLink=${n.transmitLinkSpeedBps} rxLink=${n.receiveLinkSpeedBps}",
     )
     println(
         "    bytes : rx=${n.receivedBytes}/${n.totalReceivedBytes} tx=${n.transmittedBytes}/${n.totalTransmittedBytes}",

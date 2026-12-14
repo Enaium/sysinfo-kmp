@@ -161,6 +161,7 @@ actual class NativeDisks actual constructor() : AutoCloseable {
     actual fun isRemovable(i: Int): Boolean = syskmp_disk_is_removable(handle, i.toLong()) != 0
     actual fun isReadOnly(i: Int): Boolean = syskmp_disk_is_read_only(handle, i.toLong()) != 0
     actual fun kind(i: Int): Int = syskmp_disk_kind(handle, i.toLong())
+    actual fun id(i: Int): Long = syskmp_disk_id(handle, i.toLong())
     actual fun usage(i: Int): DiskUsage? {
         val totalWritten = ULongArray(1)
         val written = ULongArray(1)
@@ -199,6 +200,8 @@ actual class NativeNetworks actual constructor() : AutoCloseable {
     actual fun errorsOnTransmitted(i: Int): ULong = syskmp_network_errors_on_transmitted(handle, i.toLong())
     actual fun totalErrorsOnTransmitted(i: Int): ULong = syskmp_network_total_errors_on_transmitted(handle, i.toLong())
     actual fun mtu(i: Int): ULong = syskmp_network_mtu(handle, i.toLong())
+    actual fun transmitLinkSpeed(i: Int): Long = syskmp_network_transmit_link_speed(handle, i.toLong())
+    actual fun receiveLinkSpeed(i: Int): Long = syskmp_network_receive_link_speed(handle, i.toLong())
     actual fun macAddress(i: Int): String? = syskmp_network_mac_address(handle, i.toLong()).readAndFree()
     actual fun ipCount(i: Int): Int = syskmp_network_ip_count(handle, i.toLong()).toInt()
     actual fun ipAt(i: Int, j: Int): String? = syskmp_network_ip_at(handle, i.toLong(), j.toLong()).readAndFree()
